@@ -1,0 +1,7 @@
+{
+  "notes": "Run from the activated vllm environment. Adapter preserves the real CLI output, exit code, and trace. Criteria and reference labels must be committed before the first run.",
+  "command": "python3 run_case.py {input_file}",
+  "cases": "cases.jsonl",
+  "checks_module": "checks.py",
+  "timeout_s": 240
+}
