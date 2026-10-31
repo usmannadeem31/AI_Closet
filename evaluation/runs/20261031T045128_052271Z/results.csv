@@ -1,0 +1,13 @@
+id,tags,shape,meaning,latency_s,first_failure,criteria
+C01,normal,True,True,1.467,,Return a men's black polo from the verified catalog records.
+C02,normal,True,True,1.355,,"Return adult men's blue jeans, not mislabeled children's jeans."
+C03,normal,True,True,1.459,,Return a men's black jacket matching the reference record.
+C04,normal,True,True,1.509,,Return a women's blue kurta matching the reference record.
+C05,normal,True,True,1.413,,"Return the known grey Unisex sweatshirt, preserving its source labels."
+C06,normal,True,True,1.448,,Return men's sneaker footwear; any color is acceptable when the filter is empty.
+C07,normal,True,True,1.374,,Trim the query and handle the lowercase color filter to return a men's black polo.
+C08,edge,True,True,0.046,,"Reject a whitespace-only query at validation, without retrieval or inference."
+C09,edge,True,True,0.075,,Report not_found with no product and no inference for a verified absent catalog term.
+C10,edge,True,True,1.456,,"Treat percent literally and return the known title containing 100%, rather than arbitrary catalog items."
+C11,edge,True,True,0.046,,Reject an unsupported gender value at validation without retrieval or inference.
+C12,edge,True,False,1.616,"requested ['Casual Shoes', 'Sports Shoes']; selected category Socks",Do not recommend socks as sneakers: report not_found when the only matching title belongs to socks.

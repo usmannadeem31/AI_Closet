@@ -1,0 +1,78 @@
+{
+  "case": {
+    "id": "C02",
+    "tags": [
+      "normal"
+    ],
+    "criteria": "Return adult men's blue jeans, not mislabeled children's jeans.",
+    "input": {
+      "query": "jeans",
+      "color": "Blue",
+      "gender": "Men"
+    },
+    "expected": {
+      "source_ids": [
+        9161,
+        9162,
+        9163
+      ],
+      "article_types": [
+        "Jeans"
+      ]
+    },
+    "checks": [
+      {
+        "level": "shape",
+        "type": "exit_code",
+        "equals": 0
+      },
+      {
+        "level": "shape",
+        "type": "json_valid"
+      },
+      {
+        "level": "shape",
+        "type": "python",
+        "fn": "output_shape"
+      },
+      {
+        "level": "meaning",
+        "type": "python",
+        "fn": "catalog_selection"
+      }
+    ]
+  },
+  "result": {
+    "stdout": "{\"output\": {\"status\": \"ok\", \"product\": {\"id\": 9161, \"title\": \"Locomotive Men Cairo Blue Jeans\", \"article_type\": \"Jeans\", \"color\": \"Blue\", \"gender\": \"Men\"}, \"reason\": \"The requested product is 'Locomotive Men Cairo Blue Jeans' which matches the query for blue jeans for men.\", \"source\": \"fashion.sqlite3/products\", \"model\": \"Qwen/Qwen3-VL-2B-Instruct-FP8\", \"retrieved_ids\": [9161, 9162, 9163], \"run_id\": \"ede8d8cc1ac1\"}, \"pipeline_exit_code\": 0, \"raw_stdout\": \"{\\n  \\\"status\\\": \\\"ok\\\",\\n  \\\"product\\\": {\\n    \\\"id\\\": 9161,\\n    \\\"title\\\": \\\"Locomotive Men Cairo Blue Jeans\\\",\\n    \\\"article_type\\\": \\\"Jeans\\\",\\n    \\\"color\\\": \\\"Blue\\\",\\n    \\\"gender\\\": \\\"Men\\\"\\n  },\\n  \\\"reason\\\": \\\"The requested product is 'Locomotive Men Cairo Blue Jeans' which matches the query for blue jeans for men.\\\",\\n  \\\"source\\\": \\\"fashion.sqlite3/products\\\",\\n  \\\"model\\\": \\\"Qwen/Qwen3-VL-2B-Instruct-FP8\\\",\\n  \\\"retrieved_ids\\\": [\\n    9161,\\n    9162,\\n    9163\\n  ],\\n  \\\"run_id\\\": \\\"ede8d8cc1ac1\\\"\\n}\\n\", \"raw_stderr\": \"\", \"trace\": [{\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:29.576280+00:00\", \"event\": \"start\", \"input_chars\": 5}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:29.576358+00:00\", \"event\": \"stage\", \"stage\": \"validation\", \"status\": \"ok\", \"latency_ms\": 0.003}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:29.576385+00:00\", \"event\": \"input\", \"request\": {\"query\": \"jeans\", \"color\": \"Blue\", \"gender\": \"Men\"}}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:29.581186+00:00\", \"event\": \"stage\", \"stage\": \"retrieval\", \"status\": \"ok\", \"latency_ms\": 4.778}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:29.581250+00:00\", \"event\": \"retrieved\", \"count\": 3, \"source_ids\": [9161, 9162, 9163]}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:29.581281+00:00\", \"event\": \"stage\", \"stage\": \"representation\", \"status\": \"ok\", \"latency_ms\": 0.009}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:29.581295+00:00\", \"event\": \"prompt\", \"chars\": 880}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:30.738658+00:00\", \"event\": \"stage\", \"stage\": \"inference\", \"status\": \"ok\", \"latency_ms\": 1157.344}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:30.738730+00:00\", \"event\": \"model_reply\", \"model\": \"Qwen/Qwen3-VL-2B-Instruct-FP8\", \"finish_reason\": \"stop\", \"usage\": {\"completion_tokens\": 39, \"prompt_tokens\": 256, \"total_tokens\": 295, \"completion_tokens_details\": null, \"prompt_tokens_details\": null}, \"raw_output\": \"{\\\"product_id\\\": 9161, \\\"reason\\\": \\\"The requested product is 'Locomotive Men Cairo Blue Jeans' which matches the query for blue jeans for men.\\\"}\"}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:30.738860+00:00\", \"event\": \"stage\", \"stage\": \"postprocessing\", \"status\": \"ok\", \"latency_ms\": 0.104}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:30.738886+00:00\", \"event\": \"stage\", \"stage\": \"output\", \"status\": \"ok\", \"latency_ms\": 0.002}, {\"run_id\": \"ede8d8cc1ac1\", \"at\": \"2026-10-31T04:51:30.738907+00:00\", \"event\": \"finish\", \"stages\": [\"validation\", \"retrieval\", \"representation\", \"inference\", \"postprocessing\", \"output\"], \"latency_ms\": 1162.627, \"output\": {\"status\": \"ok\", \"product\": {\"id\": 9161, \"title\": \"Locomotive Men Cairo Blue Jeans\", \"article_type\": \"Jeans\", \"color\": \"Blue\", \"gender\": \"Men\"}, \"reason\": \"The requested product is 'Locomotive Men Cairo Blue Jeans' which matches the query for blue jeans for men.\", \"source\": \"fashion.sqlite3/products\", \"model\": \"Qwen/Qwen3-VL-2B-Instruct-FP8\", \"retrieved_ids\": [9161, 9162, 9163], \"run_id\": \"ede8d8cc1ac1\"}}]}\n",
+    "stderr": "",
+    "exit_code": 0,
+    "latency_s": 1.355,
+    "error": null
+  },
+  "checks": [
+    {
+      "level": "shape",
+      "type": "exit_code",
+      "ok": true,
+      "msg": "exit 0"
+    },
+    {
+      "level": "shape",
+      "type": "json_valid",
+      "ok": true,
+      "msg": "parsed"
+    },
+    {
+      "level": "shape",
+      "type": "python",
+      "ok": true,
+      "msg": "recognized output structure: 'ok'"
+    },
+    {
+      "level": "meaning",
+      "type": "python",
+      "ok": true,
+      "msg": "selected product matches reference record and required category/filters"
+    }
+  ]
+}
