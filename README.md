@@ -27,25 +27,50 @@ Models are served using vLLM. Only one model runs at a time; switching releases 
 
 The current setup has been tested on Ubuntu with Python 3.12, an NVIDIA RTX 4060 with 8 GB of VRAM, and 16 GB of system RAM. These describe the tested environment, not guaranteed minimum requirements for every configuration.
 
-The Python environment must contain vLLM, a compatible CUDA-enabled PyTorch installation, FastAPI, Uvicorn, the OpenAI Python client, and Pillow. The OpenAI client communicates with the local vLLM server; this application does not require an OpenAI API key or paid cloud inference.
+`requirements.txt` includes vLLM and all direct website/agent dependencies, including HTTP requests, schema validation and retrieval. vLLM installs its compatible PyTorch/CUDA Python dependencies; the host NVIDIA driver is installed separately. The OpenAI client communicates with the local vLLM server; this application does not require an OpenAI API key or paid cloud inference.
 
 Internet access is needed for initial software, model, and dataset downloads. Available disk space must accommodate the model files and optional clothing library. GPU memory settings may need adjustment on other hardware.
 
 ## Installation
 
+Choose the native installation below, or the [Docker instructions](DOCKER_README.md). Full local AI is supported by this project on Linux x86-64 with a compatible NVIDIA GPU. Docker does not make the NVIDIA models run on an Apple GPU or a CPU-only laptop. Such machines can run the interface and mocked tests, or use a browser to access a GPU host.
+
+
 Clone the repository on the Linux computer that will run inference:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ai-closet.git
-cd ai-closet
+git clone https://github.com/usmannadeem31/AI_Closet.git
+cd AI_Closet
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Replace `YOUR_USERNAME` with the repository owner. A private repository requires GitHub authentication. The pinned dependencies reflect the tested development environment; a different GPU or CUDA setup may require compatible package versions. Installation and model downloads can take time and several gigabytes of disk space.
+The pinned dependencies reflect the tested development environment; a different GPU or CUDA setup may require compatible package versions. Installation and model downloads can take time and several gigabytes of disk space.
 
 The repository includes application code and one sample image. It does **not** include populated databases, downloaded models, logs, backups, or private network configuration. A fresh checkout starts with an empty wardrobe. Import the optional dataset using the instructions below, then use the starter collection or add clothing manually.
+
+### Without an NVIDIA GPU (interface and tests only)
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python scripts/run_tests.py
+python web/app.py
+```
+
+This supports profiles, existing wardrobe data and optional dataset browsing. Local model inference and generated outfit pictures require the GPU setup. For just the interface, install `requirements-web.txt` instead of the test dependencies.
+
+### Docker quick start (NVIDIA GPU host)
+
+Install Docker Engine, Docker Compose and the NVIDIA Container Toolkit first; see [DOCKER_README.md](DOCKER_README.md) for prerequisites and verification.
+
+```bash
+docker compose --profile gpu up --build -d closet
+```
+
+Open [http://127.0.0.1:7860](http://127.0.0.1:7860), choose Qwen 2B and load it. The first load downloads the model. Optional image generation needs a separate setup step documented in the Docker guide.
 
 ## Run the application
 
@@ -106,31 +131,21 @@ These are small preview images with source-provided labels. They are useful for 
 ## Project structure
 
 ```text
-ai-closet/
-├── web/
-│   ├── index.html          # Page layout, styling, and browser interactions
-│   ├── app.py              # Web server, AI requests, and wardrobe operations
-│   ├── model_runtime.py    # Model loading, switching, and GPU settings
-│   ├── library.py          # Dataset search and demo selections
-│   ├── wardrobe_import.py  # Library imports and starter clothing selection
-│   ├── test_app.py         # Application and model lifecycle checks
-│   └── test_library.py     # Dataset import and browsing checks
-├── scripts/
-│   ├── catalog.py          # Terminal cataloging and attribute validation
-│   ├── test_catalog.py     # Manual image inference script
-│   ├── import_fashion.py   # Dataset ZIP importer
-│   └── setup_remote.py     # Private Tailscale access setup
-├── data/                   # Databases, sample images, and local configuration
-├── logs/                   # Model startup and error logs
-├── backups/                # Saved copies from previous changes
-├── start_gui.sh            # Optional launch script
-├── startup.log             # Earlier standalone model startup log
-├── README.md               # Project documentation
-├── GUI_README.md           # Link to the main documentation
-├── requirements.txt        # Tested runtime dependencies
-├── requirements-dev.txt    # Additional test dependency
-├── .gitignore              # Files excluded from version control
-└── REMOTE_ACCESS.md        # Additional remote-access notes
+AI_Closet/
+├── agents/                 # Outfit agents, command-line entry point and guidance
+├── web/                    # Website, API, model runtime and regression tests
+├── scripts/                # Imports, image-model setup and test runner
+├── data/                   # Local databases and bundled sample image
+├── logs/                   # Local runtime logs and private agent traces
+├── start_gui.sh            # Native website launcher
+├── Dockerfile              # UI, test and GPU images
+├── compose.yaml            # Services and persistent volumes
+├── requirements*.txt       # Application and optional dependencies
+├── README.md               # Setup and usage
+├── *_README.md             # Feature and Docker documentation
+├── .env.example            # Optional runtime settings
+├── .dockerignore
+└── .gitignore
 ```
 
 ### Stored data
@@ -173,18 +188,20 @@ Run the automated checks from the project directory with the project environment
 
 ```bash
 python -m pip install -r requirements-dev.txt
-python -m unittest discover -s web -p 'test_*.py' -v
+python scripts/run_tests.py
 ```
 
 The automated checks use temporary databases and mocked AI responses; they do not establish real model quality or GPU compatibility.
 
 ## Current limitations
 
-- **Ask AI is a standalone text experiment.** It does not read the wardrobe database or retain a conversation across questions.
-- Outfit recommendations grounded in saved garments and automatic model routing are not implemented yet.
-- Comparison results remain in the browser only until refresh or a different question is submitted.
-- Displayed request times exclude model loading. The model configurations have different GPU memory budgets, so these timings are not a controlled benchmark.
-- The application is intended for local use or a trusted private network. It does not provide separate user accounts or a production hosting setup.
+- AI output can be wrong. Retrieved IDs and schemas are checked, but plausible incorrect weather can still lead to a confident unsuitable recommendation.
+- Clothing-library labels are dataset examples, not proof of ownership. A fresh installation starts empty; databases and model weights are not in Git.
+- Outfit pictures use a separate optional image runtime. They are approximate illustrations, not fit or brand guarantees.
+- Only one model or image job uses the GPU at a time. Model loading is excluded from displayed request timings.
+- Profiles share a household app; they are not separately authenticated accounts. Subscription prices are demo proposals; billing and paid quotas are not implemented.
+- The app is for localhost or a trusted private network. The Compose port is published only on the host's loopback address.
+- Direct dependency versions are pinned. Transitive packages and the Docker base image are not a complete immutable lock, and compatibility on every GPU is not guaranteed.
 
 ## Troubleshooting
 
@@ -216,3 +233,36 @@ GitHub stores the source code; pushing a commit does not deploy the application 
 ## Sample image attribution
 
 The bundled white T-shirt sample is from [Mockupbee on Pexels](https://www.pexels.com/photo/white-t-shirt-on-white-surface-12039633/). The sample image and optional fashion dataset retain their respective source terms.
+
+## Virtual try-on
+
+Preview a shirt on one fixed male model using local CatVTON inference. Open **Virtual try-on** in the website, choose a saved shirt or upload a photo, and generate a preview. The text model pauses while the image model uses the GPU. See [TRYON_README.md](TRYON_README.md) for first-time setup, supported inputs and model credits. This experimental version supports shirts, not pants, shoes or complete outfits.
+
+
+Ask AI can also show an automatic outfit illustration below its text answer.
+Leave **Include an outfit picture** checked and ask for an outfit; both Qwen
+models are supported. Setup, GPU switching and visual limitations are described
+in [TRYON_README.md](TRYON_README.md).
+
+Ask AI can check live weather for a place you mention and use it when suggesting
+an outfit. The answer shows the matched location, weather measurements, source
+and tool-call details. See [WEATHER_README.md](WEATHER_README.md) for setup and
+examples, including a beach trip in the Bay Area.
+
+Enable **Use my saved wardrobe** in Ask AI to recommend saved items and show their
+photos beside the approximate outfit illustration. The local search tool validates
+selected item IDs and skips a complete illustration when required wardrobe slots
+are missing. Imported starter entries are labeled as examples. See
+[WARDROBE_README.md](WARDROBE_README.md) for the tool contract and run instructions.
+
+### Shopping search
+
+Ask AI can search for clothes to buy, optionally using saved wardrobe labels as matching context. Enable **Search for clothes to buy**. Live product cards require a SerpApi key; without one, the app provides clearly labelled retailer/search links. See [SHOPPING_README.md](SHOPPING_README.md) for setup and limitations.
+
+### Personalized outfit advice
+
+The optional **Personalized outfit advice** mode in Ask AI combines live weather, sourced guidance retrieval and checked wardrobe selection. See [AGENTS_README.md](AGENTS_README.md) for setup, tool permissions and troubleshooting.
+
+## Household profiles
+
+Use **Profiles & plan** to try up to three separate wardrobes on the Family demo plan ($5.99/month proposed). No payment is collected. See [PROFILES_README.md](PROFILES_README.md) for setup, storage and limitations.

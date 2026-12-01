@@ -92,6 +92,52 @@ class CatalogWebsiteTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/items').json(),[])
         self.assertIn('Every piece has',self.client.get('/').text)
 
+    def test_visual_chat_uses_same_outfit_for_text_and_image(self):
+        plan={'top':'white shirt','bottom':'blue jeans','shoes':'white sneakers'}
+        with patch.object(gui,'ask',return_value=(json.dumps({'answer':'A casual outfit.','outfit':plan}),.3,'stop','4b')), patch.object(gui.tryon_service,'submit_outfit',return_value={'id':'a'*32,'state':'queued'}) as submit:
+            r=self.post('/api/chat',{'text':'An outfit please','model':'4b','visualize':True})
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json()['outfit'],plan)
+        submit.assert_called_once_with(plan)
+        for garment in plan.values():self.assertIn(garment,r.json()['answer'])
+        self.assertEqual(r.json()['model_id'],'4b')
+
+    def test_visual_chat_non_outfit_and_invalid_model_output_never_launch_image(self):
+        for raw,finish,code in [(json.dumps({'answer':'Hello','outfit':None}),'stop',200), ('{}','stop',422), (json.dumps({'answer':'yes','outfit':{'top':'shirt'}}),'stop',422), ('{}','length',422)]:
+            with patch.object(gui,'ask',return_value=(raw,.1,finish,'4b')),patch.object(gui.tryon_service,'submit_outfit') as submit:
+                r=self.post('/api/chat',{'text':'Hi','visualize':True})
+            self.assertEqual(r.status_code,code)
+            submit.assert_not_called()
+
+    def test_visual_failure_keeps_text_answer(self):
+        plan={'top':'white shirt','bottom':'blue jeans','shoes':'white sneakers'}
+        with patch.object(gui,'ask',return_value=(json.dumps({'answer':'A casual outfit.','outfit':plan}),.3,'stop','4b')),patch.object(gui.tryon_service,'submit_outfit',side_effect=HTTPException(503,'Image runtime unavailable')):
+            r=self.post('/api/chat',{'text':'An outfit please','visualize':True})
+        self.assertEqual(r.status_code,200)
+        self.assertIn('white shirt',r.json()['answer'])
+        self.assertEqual(r.json()['preview_error'],'Image runtime unavailable')
+
+    def test_shopping_does_not_generate_or_add_owned_items(self):
+        from contextlib import nullcontext
+        trace={'name':'search_shopping','result':{'status':'links_only','products':[]}}
+        with patch.object(gui.runtime,'inference',return_value=nullcontext('4b')),patch('shopping_chat.respond',return_value=('Search links only',.2,'stop',[trace])) as shopping,patch.object(gui.tryon_service,'submit_outfit') as preview,patch('wardrobe_tool.resolve_answer') as selection:
+            r=self.post('/api/chat',dict(text='Find a jacket under $60',shopping=True,wardrobe=True,weather=True,visualize=True,model='4b'))
+        self.assertEqual(r.status_code,200);self.assertTrue(r.json()['shopping'])
+        self.assertEqual(r.json()['tool_calls'],[trace]);preview.assert_not_called();selection.assert_not_called()
+        self.assertTrue(shopping.call_args.kwargs['wardrobe'])
+
+    def test_wardrobe_chat_uses_verified_names_even_without_picture(self):
+        from contextlib import nullcontext
+        candidates=[dict(ref='W1',id='saved_top',slot='top',title='white shirt',origin='personal',reviewed=True,has_image=False,image_url=None),dict(ref='W2',id='saved_bottom',slot='bottom',title='blue jeans',origin='personal',reviewed=True,has_image=False,image_url=None),dict(ref='W3',id='saved_shoes',slot='shoes',title='white sneakers',origin='personal',reviewed=True,has_image=False,image_url=None)]
+        raw=json.dumps(dict(answer='These go together.',selection=dict(top='W1',bottom='W2',shoes='W3',layer=None)))
+        traces=[dict(name='search_wardrobe',result=dict(status='ok',items=candidates))]
+        with patch.object(gui.runtime,'inference',return_value=nullcontext('4b')),patch('wardrobe_chat.respond',return_value=(raw,.2,'stop',traces)),patch.object(gui.tryon_service,'submit_outfit') as preview:
+            r=self.post('/api/chat',dict(text='Use my clothes',wardrobe=True,weather=False,visualize=False,model='4b'))
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual([i['id'] for i in r.json()['selected_items']],['saved_top','saved_bottom','saved_shoes'])
+        self.assertEqual(r.json()['outfit']['bottom'],'blue jeans')
+        preview.assert_not_called()
+
     def test_model_identity_survives_switch_before_saving(self):
         first = self.draft({'text':'blue shirt'})
         with patch.object(gui, 'ask', return_value=(json.dumps(self.attrs), 0.9, 'stop', '4b')):
@@ -187,7 +233,11 @@ class ModelLifecycleTests(unittest.TestCase):
             self.assertIn(model_runtime.MODELS['4b']['repo'], args[0])
             self.assertEqual(kwargs['env']['VLLM_USE_FLASHINFER_SAMPLER'], '0')
             return MagicMock()
-        with patch.object(model_runtime, 'served', return_value=None), patch.object(self.r,'_stop',side_effect=stopped), patch.object(model_runtime.subprocess,'Popen',side_effect=started):
+        # Model process creation is mocked; the test must not require installed vLLM.
+        fake_bin = self.r.root / 'bin'
+        fake_bin.mkdir()
+        (fake_bin / 'vllm').touch()
+        with patch.object(model_runtime.sys, 'executable', str(fake_bin / 'python')), patch.object(model_runtime, 'served', return_value=None), patch.object(self.r,'_stop',side_effect=stopped), patch.object(model_runtime.subprocess,'Popen',side_effect=started):
             self.r.launch('4b')
         self.assertEqual(events,['stop','start'])
         self.assertEqual(self.r.selected,'4b')

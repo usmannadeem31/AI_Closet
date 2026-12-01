@@ -1,0 +1,9 @@
+# Direct application dependencies from the working Python 3.12 environment.
+# No GPU framework: sufficient for the website and mocked boundary tests.
+fastapi==0.136.3
+uvicorn==0.53.0
+openai==3.14.1
+Pillow==12.3.0
+requests==2.34.2
+pydantic==2.13.5
+scikit-learn==1.9.1

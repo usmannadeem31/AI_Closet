@@ -1,0 +1,47 @@
+{
+  "version": "guidance-v1",
+  "reviewed_on": "2026-11-30",
+  "kind": "Human-reviewed paraphrases; not verbatim downloaded pages",
+  "sources": [
+    "https://www.weather.gov/safety/cold-during",
+    "https://www.weather.gov/safety/heat-during",
+    "https://www.cdc.gov/skin-cancer/sun-safety/index.html"
+  ],
+  "chunks": [
+    {
+      "id": "cold_layers",
+      "title": "Cold winter clothing layers",
+      "text": "For cold outdoor conditions, use several clothing layers and cover exposed skin. Seek shelter from wind. Replace wet clothing with dry clothing after returning indoors.",
+      "source_url": "https://www.weather.gov/safety/cold-during",
+      "sha256": "01be623451e0d07407672e299cad2b33dd96ed8a2b157ff099117d465d839559"
+    },
+    {
+      "id": "heat_clothes",
+      "title": "Hot weather lightweight clothing",
+      "text": "For hot weather, choose lightweight clothing with a loose fit and light colors. Reduce direct sun exposure and avoid scheduling strenuous outdoor activity during the hottest part of the day.",
+      "source_url": "https://www.weather.gov/safety/heat-during",
+      "sha256": "6ab0936cace89830d62c1587af651ce576f12317d255b516402630935bbe22a8"
+    },
+    {
+      "id": "sun_cover",
+      "title": "Sunny beach clothing coverage",
+      "text": "For sun exposure, long sleeves and long pants provide coverage. When those are impractical, use a T-shirt or beach cover-up. Closely woven fabric gives more protection; a wet T-shirt protects less than a dry one.",
+      "source_url": "https://www.cdc.gov/skin-cancer/sun-safety/index.html",
+      "sha256": "22c7b71f59a9b4ccd34118042624e03fd841b50b781198b14b1321ce440a1b5c"
+    },
+    {
+      "id": "sun_hat",
+      "title": "Sunny outdoor hats sunglasses",
+      "text": "A hat with a brim around the whole head shades the face, ears and back of the neck. Sunglasses that block UVA and UVB help protect eyes. A baseball cap does not cover ears and neck.",
+      "source_url": "https://www.cdc.gov/skin-cancer/sun-safety/index.html",
+      "sha256": "0332add4c095fe9183a56344a26f4d6ff3b9722c4d2e477a0c6d9e78682ac6b9"
+    },
+    {
+      "id": "sun_cloud",
+      "title": "Cloudy cool weather sun exposure",
+      "text": "Sun protection remains relevant on cloudy and cool days. Water, sand and snow can reflect ultraviolet rays. Clothing color alone does not establish a garment\u2019s protection rating.",
+      "source_url": "https://www.cdc.gov/skin-cancer/sun-safety/index.html",
+      "sha256": "82d20e38068d5d924d63f663c8b65c695197862b4968d3e25267a3cabcc64bfb"
+    }
+  ]
+}

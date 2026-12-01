@@ -1,3 +1,4 @@
--r requirements.txt
-# HTTP client used by the installed Starlette TestClient.
+# CPU-only boundary tests; install requirements.txt separately for real inference.
+-r requirements-web.txt
+httpx==0.28.1
 httpx2==2.13.0

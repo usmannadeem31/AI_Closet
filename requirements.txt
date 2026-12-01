@@ -1,7 +1,5 @@
-# Versions used by the working Ubuntu / Python 3.12 development environment.
-# vLLM installs its compatible PyTorch/CUDA Python dependencies.
+# Full local inference setup: Linux x86-64, Python 3.12, supported NVIDIA GPU.
+# vLLM resolves its compatible PyTorch and CUDA Python dependencies.
+# Install image-generation dependencies separately with scripts/setup_tryon.py.
+-r requirements-web.txt
 vllm==0.29.0
-fastapi==0.136.3
-uvicorn==0.53.0
-openai==3.14.1
-Pillow==12.3.0

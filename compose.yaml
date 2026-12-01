@@ -1,0 +1,53 @@
+name: ai-closet
+services:
+  closet:
+    profiles: [gpu]
+    build:
+      context: .
+      target: gpu
+    init: true
+    ports:
+      - "127.0.0.1:${AI_CLOSET_PORT:-7860}:7860"
+    shm_size: "2gb"
+    stop_grace_period: 90s
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+      - closet-data:/app/data
+      - closet-logs:/app/logs
+      - closet-cache:/home/closet/.cache
+      - closet-image-env:/home/closet/venvs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  ui:
+    profiles: [ui]
+    build:
+      context: .
+      target: ui
+    init: true
+    ports:
+      - "127.0.0.1:${AI_CLOSET_PORT:-7860}:7860"
+    stop_grace_period: 90s
+    volumes:
+      - closet-data:/app/data
+      - closet-logs:/app/logs
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    init: true
+    # Deliberately no real user databases, credentials or GPU mounts.
+    network_mode: none
+volumes:
+  closet-data:
+  closet-logs:
+  closet-cache:
+  closet-image-env:

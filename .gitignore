@@ -36,3 +36,15 @@ __pycache__/
 /backups/
 *.log
 .DS_Store
+
+# Keep coursework and report exports outside the application repository
+/reports/
+/coursework/
+/pa3/
+/evaluation/
+/evalkit/
+/examples/
+/PROTOTYPE_README.md
+*.pdf
+*.docx
+*.pptx
