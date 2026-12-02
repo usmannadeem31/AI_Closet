@@ -107,4 +107,6 @@ The image runs as a non-root user. Profiles still share household access; Docker
 
 ## Compatibility and verification
 
-The native application and CPU regression tests have been checked on Python 3.12. The project container build, GPU inference inside this image and optional image-generation setup still require verification. Direct dependencies are pinned; transitive packages and the base image tag are not a complete immutable lock.
+Verified on Ubuntu with an RTX 4060 (8 GB): the GPU image builds, all 63 regression tests pass in the separate test container, and Qwen 2B FP8 completes both text and sample-image requests inside the GPU container. A reviewed clothing entry survives a container restart through the named data volume. The tested container resolved PyTorch 2.13.0+cu130. The GPU image includes a C/C++ compiler because Triton compiles a helper at model startup.
+
+These are smoke tests, not a load benchmark or a hardware compatibility guarantee. The 4B model and optional image-generation setup have not been verified inside Docker. Direct dependencies are pinned; transitive packages and the base image tag are not a complete immutable lock.

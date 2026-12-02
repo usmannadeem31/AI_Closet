@@ -38,4 +38,7 @@ CMD ["python", "scripts/run_tests.py"]
 FROM ui AS gpu
 USER root
 RUN python -m pip install --no-cache-dir -r requirements.txt && python -m pip check
+# Triton compiles its GPU driver helper when the model first starts.
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/*
 USER closet
