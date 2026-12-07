@@ -4,7 +4,8 @@ import time
 import uuid
 from datetime import datetime,timezone
 from wardrobe_tool import TOOL,SYSTEM,execute_search,answer_schema,resolve_answer
-from weather_tool import TOOL as WEATHER_TOOL,execute_weather_call
+from weather_tool import TOOL as WEATHER_TOOL
+from weather_chat import weather_turn
 
 
 def tool_message(call,result):
@@ -15,12 +16,9 @@ def tool_message(call,result):
 def respond(client,model,text,db_path,log_dir,weather=True):
     started=time.perf_counter();traces=[];weather_messages=[]
     if weather:
-        reply=client.chat.completions.create(model=model,temperature=0,max_tokens=150,tools=[WEATHER_TOOL],tool_choice='auto',parallel_tool_calls=False,
-            messages=[{'role':'system','content':'Decide whether live weather is needed. For an outing or clothing request mentioning a place, call get_weather. Preserve Bay Area as Bay Area. Use today unless another date is requested. Never infer an unstated location. Otherwise reply SKIP. Current UTC date: '+datetime.now(timezone.utc).date().isoformat()}, {'role':'user','content':text}])
-        choice=reply.choices[0];calls=choice.message.tool_calls or []
-        if len(calls)>1 or choice.finish_reason=='length':raise ValueError('Please ask about one destination at a time.')
-        if calls:
-            call=calls[0];trace=execute_weather_call(call.function.name,call.function.arguments,log_dir/'weather-tools.jsonl');traces.append(trace)
+        call,trace=weather_turn(client,model,text,log_dir/'weather-tools.jsonl')
+        if trace:
+            traces.append(trace)
             r=trace['result']
             compact={k:r[k] for k in ('status','location','when','error') if k in r}
             if r.get('status')=='ok':
@@ -31,7 +29,10 @@ def respond(client,model,text,db_path,log_dir,weather=True):
                     compact['forecast']=r['forecast']
             weather_messages=tool_message(call,compact)
     tools=([WEATHER_TOOL] if weather_messages else [])+[TOOL]
-    messages=[{'role':'system','content':SYSTEM},{'role':'user','content':text}]+weather_messages
+    system=SYSTEM
+    if weather and not weather_messages:
+        system+='\nNo weather was retrieved because no destination was extracted. If relevant, ask for the city; do not invent weather.'
+    messages=[{'role':'system','content':system},{'role':'user','content':text}]+weather_messages
     reply=client.chat.completions.create(model=model,temperature=0,max_tokens=140,messages=messages,tools=tools,
         tool_choice={'type':'function','function':{'name':'search_wardrobe'}},parallel_tool_calls=False)
     choice=reply.choices[0];calls=choice.message.tool_calls or []

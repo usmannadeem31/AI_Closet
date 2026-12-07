@@ -71,7 +71,7 @@ class WardrobeTests(unittest.TestCase):
             sc=NS(id='search1',function=NS(name='search_wardrobe',arguments='{"query":"jacket jeans"}'))
             client.chat.completions.create.side_effect=[NS(choices=[NS(message=NS(tool_calls=[wc]),finish_reason='tool_calls')]),NS(choices=[NS(message=NS(tool_calls=[sc]),finish_reason='tool_calls')]),NS(choices=[NS(message=NS(content='{"answer":"Hi","selection":null}'),finish_reason='stop')])]
             weather={'name':'get_weather','result':{'status':'ok','when':when,'current':{'feels_like_c':12},'forecast':{'high_c':30,'rain_chance_percent':0}}}
-            with patch('wardrobe_chat.execute_weather_call',return_value=weather):
+            with patch('weather_chat.execute_weather_call',return_value=weather):
                 respond(client,'local','Beach in Bay Area',self.path,Path(self.tmp.name),weather=True)
             messages=client.chat.completions.create.call_args_list[-1].kwargs['messages']
             result=json.loads(next(m['content'] for m in messages if m.get('tool_call_id')=='weather1'))

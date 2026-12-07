@@ -70,7 +70,7 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(answer,'Wear layers.')
         self.assertEqual(traces,[trace])
         first,second=client.chat.completions.create.call_args_list
-        self.assertEqual(first.kwargs['tool_choice'],'auto')
+        self.assertEqual(first.kwargs['tool_choice']['function']['name'],'get_weather')
         self.assertEqual(second.kwargs['tool_choice'],'none')
         last=second.kwargs['messages'][-1]
         self.assertEqual(last['role'],'tool')
@@ -79,10 +79,50 @@ class WeatherTests(unittest.TestCase):
 
     def test_ordinary_answer_does_not_execute_weather(self):
         client=MagicMock()
-        client.chat.completions.create.return_value=NS(choices=[NS(message=NS(content='Hello',tool_calls=[]),finish_reason='stop')])
+        call=NS(id='none',function=NS(name='get_weather',arguments='{"location":null,"when":"today"}'))
+        client.chat.completions.create.side_effect=[
+            NS(choices=[NS(message=NS(content=None,tool_calls=[call]),finish_reason='tool_calls')]),
+            NS(choices=[NS(message=NS(content='Hello',tool_calls=[]),finish_reason='stop')])]
         with patch('weather_chat.execute_weather_call') as execute:
             result=respond(client,'local','Hello','Be helpful',None)
         self.assertEqual(result[0],'Hello');self.assertEqual(result[3],[])
         execute.assert_not_called()
+
+    def test_interview_destination_triggers_lookup_without_word_weather(self):
+        from weather_chat import weather_turn
+        client=MagicMock()
+        call=NS(id='chicago',function=NS(name='get_weather',arguments='{"location":"Chicago","when":"tomorrow"}'))
+        client.chat.completions.create.return_value=NS(choices=[NS(message=NS(tool_calls=[call]),finish_reason='tool_calls')])
+        prompt='A law firm interview in Chicago tomorrow at 9 AM. Pick an outfit.'
+        with patch('weather_tool.get_weather',return_value={'status':'ok'}) as get:
+            _,trace=weather_turn(client,'local',prompt,None)
+        get.assert_called_once_with(location='Chicago',when='tomorrow')
+        self.assertEqual(trace['result']['status'],'ok')
+        self.assertEqual(client.chat.completions.create.call_args.kwargs['tool_choice']['function']['name'],'get_weather')
+
+    def test_unmentioned_and_partial_locations_never_reach_provider(self):
+        for location,prompt in [('Chicago','Pick an interview outfit'),('York','A walk in Yorkshire'),('San Francisco','Beach in Bay Area')]:
+            with self.subTest(location=location),patch.object(weather,'get_weather') as get:
+                trace=weather.execute_weather_call('get_weather',json.dumps({'location':location,'when':'today'}),request_text=prompt)
+                self.assertEqual(trace['result']['status'],'error');get.assert_not_called()
+        with patch.object(weather,'get_weather',return_value={'status':'ok'}) as get:
+            trace=weather.execute_weather_call('get_weather','{"location":"San Francisco","when":"tomorrow"}',request_text='Wedding in SAN   FRANCISCO tomorrow.')
+            self.assertEqual(trace['result']['status'],'ok');get.assert_called_once()
+
+    def test_explicit_null_location_does_not_lookup_or_claim_weather(self):
+        from weather_chat import weather_turn
+        client=MagicMock()
+        call=NS(id='none',function=NS(name='get_weather',arguments='{"location":null,"when":"today"}'))
+        client.chat.completions.create.return_value=NS(choices=[NS(message=NS(tool_calls=[call]),finish_reason='tool_calls')])
+        with patch('weather_chat.execute_weather_call') as execute:
+            self.assertEqual(weather_turn(client,'local','What should I wear?',None),(None,None))
+            execute.assert_not_called()
+
+    def test_silent_skip_is_an_explicit_routing_failure(self):
+        from weather_chat import weather_turn
+        client=MagicMock()
+        client.chat.completions.create.return_value=NS(choices=[NS(message=NS(tool_calls=[]),finish_reason='stop')])
+        with self.assertRaisesRegex(ValueError,'destination could not be read'):
+            weather_turn(client,'local','Chicago tomorrow',None)
 
 if __name__=='__main__':unittest.main()

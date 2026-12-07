@@ -103,12 +103,17 @@ def get_weather(location,when='today',fetch=None):
 
 
 LOG_LOCK=threading.Lock()
-def execute_weather_call(name,arguments,log_path=None):
+def execute_weather_call(name,arguments,log_path=None,request_text=None):
     started=time.perf_counter()
     safe_args=None
     try:
         if name!='get_weather':raise WeatherError('The requested tool is not supported.')
         safe_args=WeatherRequest.model_validate_json(arguments).model_dump()
+        if request_text is not None:
+            normalize=lambda value:' '.join(value.casefold().split())
+            location=normalize(safe_args['location'])
+            if not re.search(r'(?<!\w)'+re.escape(location)+r'(?!\w)',normalize(request_text)):
+                raise WeatherError('The weather location was not found in your request. Please give a city and date explicitly.')
         result=get_weather(**safe_args)
     except (ValueError,TypeError,KeyError,IndexError,AttributeError) as exc:
         result={'status':'error','error':str(exc) if isinstance(exc,WeatherError) else 'Weather tool arguments were invalid. Please specify a city and date.'}
