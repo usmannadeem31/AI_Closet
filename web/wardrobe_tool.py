@@ -81,9 +81,23 @@ class WardrobeAnswer(BaseModel):
     answer:str=Field(min_length=1,max_length=1600)
     selection:Selection|None
 
-SYSTEM='''You are a clothing assistant. Return only JSON: {"answer":"brief reason","selection":{"top":"W1","bottom":"W4","shoes":"W7","layer":null}}.
+def answer_schema(items):
+    """Constrain generation to the same contract and slot refs we validate."""
+    schema=WardrobeAnswer.model_json_schema()
+    schema['properties']={key:schema['properties'][key] for key in ('selection','answer')}
+    slots=schema['$defs']['Selection']
+    slots['required']=list(slots['properties'])
+    for slot in slots['properties']:
+        refs=[item['ref'] for item in items if item['slot']==slot]
+        slots['properties'][slot]={'enum':refs+[None]}
+    return schema
+
+
+SYSTEM='''You are a clothing assistant. Return only JSON: {"selection":{"top":"W1","bottom":"W4","shoes":"W7","layer":null},"answer":"brief reason"}.
 Choose ONE outfit using only refs returned by search_wardrobe. Each ref must match its slot.
-Use null for missing slots and explain the gap. Never invent owned items. Use selection:null for non-outfit questions.
+Use null for missing or unsuitable slots and explain the gap.
+For a formal interview, do not present T-shirts, shorts, jeans or sneakers as formal interview wear. If suitable clothing is absent, say what needs to be added rather than calling casual clothes professional.
+Write a concise explanation under 120 words. Do not list W references or candidate lists in the explanation. Never invent owned items. Use selection:null for non-outfit questions.
 Use current feels-like temperature for today, not the daily high. Use the forecast for future trips.
 Below 15 C feels-like or above 20 km/h wind, select an available layer unless the user declines one.
 Do not describe these cool conditions as warm beach weather.

@@ -88,3 +88,48 @@ class WardrobeTests(unittest.TestCase):
         self.assertNotIn('No layer needed',result['answer'])
         declined=resolve_answer(raw,'stop',[weather,trace],'Beach outfit without a jacket')
         self.assertEqual(declined['outfit']['top'],'white shirt')
+
+    def test_generation_schema_restricts_each_slot_and_allows_missing_items(self):
+        from wardrobe_tool import answer_schema
+        schema=answer_schema(self.trace()['result']['items'])
+        slots=schema['$defs']['Selection']
+        self.assertEqual(set(slots['required']),{'top','bottom','shoes','layer'})
+        for slot,prop in slots['properties'].items():
+            self.assertIn(None,prop['enum'])
+            self.assertNotIn('W999',prop['enum'])
+            for ref in prop['enum']:
+                if ref is not None:
+                    self.assertTrue(any(i['ref']==ref and i['slot']==slot for i in self.trace()['result']['items']))
+        self.assertEqual(answer_schema([])['$defs']['Selection']['properties']['top']['enum'],[None])
+
+    def test_invalid_answers_get_one_repair_without_repeating_tools(self):
+        trace=self.trace();shoe=next(i['ref'] for i in trace['result']['items'] if i['slot']=='shoes')
+        bads=[('not JSON','stop'),('{}','stop'),
+              (json.dumps(dict(answer='x'*1601,selection=None)),'stop'),
+              (json.dumps(dict(answer='Bad ref',selection=dict(top='W999',bottom=None,shoes=None))),'stop'),
+              (json.dumps(dict(answer='Wrong slot',selection=dict(top=shoe,bottom=None,shoes=None))),'stop'),
+              ('{"answer":','length')]
+        for raw,finish in bads:
+            with self.subTest(raw=raw[:30]):
+                client=MagicMock();call=NS(id='s',function=NS(name='search_wardrobe',arguments='{"query":"white shirt blue jeans sneakers"}'))
+                valid='{"answer":"No suitable formal outfit was selected.","selection":{"top":null,"bottom":null,"shoes":null,"layer":null}}'
+                client.chat.completions.create.side_effect=[
+                    NS(choices=[NS(message=NS(tool_calls=[call]),finish_reason='tool_calls')]),
+                    NS(choices=[NS(message=NS(content=raw),finish_reason=finish)]),
+                    NS(choices=[NS(message=NS(content=valid),finish_reason='stop')])]
+                result,_,_,traces=respond(client,'local','Interview',self.path,Path(self.tmp.name),weather=False)
+                self.assertEqual(result,valid);self.assertEqual(len(traces),1)
+                self.assertEqual(client.chat.completions.create.call_count,3)
+                self.assertEqual(client.chat.completions.create.call_args.kwargs['response_format']['type'],'json_schema')
+
+    def test_repeated_invalid_output_stops_after_one_retry_and_logs_diagnostics(self):
+        client=MagicMock();call=NS(id='s',function=NS(name='search_wardrobe',arguments='{}'))
+        bad=NS(choices=[NS(message=NS(content='{}'),finish_reason='stop')])
+        client.chat.completions.create.side_effect=[NS(choices=[NS(message=NS(tool_calls=[call]),finish_reason='tool_calls')]),bad,bad]
+        with self.assertRaisesRegex(ValueError,'after one automatic retry'):
+            respond(client,'local','Private prompt',self.path,Path(self.tmp.name),weather=False)
+        self.assertEqual(client.chat.completions.create.call_count,3)
+        log=(Path(self.tmp.name)/'wardrobe-answers.jsonl').read_text()
+        entries=[json.loads(line) for line in log.splitlines()]
+        self.assertEqual([e['status'] for e in entries],['invalid','invalid'])
+        self.assertTrue(entries[0]['validation_errors']);self.assertNotIn('Private prompt',log)
