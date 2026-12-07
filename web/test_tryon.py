@@ -119,4 +119,41 @@ class TryOnTests(unittest.TestCase):
         self.assertEqual(restarted.get(job_id)['state'],'failed')
         self.assertIsNone(restarted.current)
 
+    def test_bottom_source_rejects_top_and_validates_before_gpu_reservation(self):
+        from tryon import GarmentSource
+        path=self.root/'data/fashion.sqlite3'
+        with sqlite3.connect(path) as db:
+            db.execute('CREATE TABLE products(id INTEGER,title TEXT,article_type TEXT,gender TEXT,image_bytes BLOB)')
+            db.executemany('INSERT INTO products VALUES (?,?,?,?,?)',[
+                (1,'Blue shirt','Tshirts','Men',self.data.getvalue()),
+                (2,'Black trousers','Trousers','Men',self.data.getvalue())])
+        before=path.read_bytes()
+        _,title,_=self.service.source(GarmentSource(library_id=2),'bottom')
+        self.assertEqual(title,'Black trousers');self.assertEqual(before,path.read_bytes())
+        with patch.object(self.runtime,'reserve_image_job') as reserve:
+            for bottom in [GarmentSource(library_id=1),GarmentSource(sample=True),GarmentSource(image='bad')]:
+                with self.assertRaises(HTTPException):self.service.submit(TryOnRequest(sample=True,bottom=bottom))
+            reserve.assert_not_called()
+
+    def test_both_garments_saved_and_cache_changes_when_bottoms_change(self):
+        import base64
+        from tryon import GarmentSource
+        def source(color):
+            buf=io.BytesIO();Image.new('RGB',(100,100),color).save(buf,'PNG')
+            return GarmentSource(image=base64.b64encode(buf.getvalue()).decode())
+        def worker(job):
+            directory=self.service.directory/job['id']
+            Image.new('RGB',(768,1024),'white').save(directory/'result.png')
+            self.service._update(job,state='done')
+            with self.service.lock:
+                self.service.current=None;self.runtime.release_image_job()
+        with patch.object(self.service,'installed',return_value=True),patch('model_runtime.served',return_value=None),patch.object(self.service,'_work',side_effect=worker):
+            one=self.service.submit(TryOnRequest(sample=True,bottom=source('black')));self.service.thread.join(3)
+            two=self.service.submit(TryOnRequest(sample=True,bottom=source('blue')));self.service.thread.join(3)
+            cached=self.service.submit(TryOnRequest(sample=True,bottom=source('black')))
+        self.assertNotEqual(one['digest'],two['digest']);self.assertEqual(one['id'],cached['id'])
+        self.assertTrue(cached['cached']);self.assertEqual(one['output_size'],[768,1024])
+        directory=self.service.directory/one['id']
+        self.assertTrue((directory/'garment.jpg').exists());self.assertTrue((directory/'bottom.jpg').exists())
+
 if __name__=='__main__':unittest.main()

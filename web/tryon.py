@@ -15,10 +15,12 @@ import uuid
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from profiles import profile_id, wardrobe_db
+
+BOTTOMS = {'jeans', 'trousers', 'pants', 'shorts', 'chinos', 'track pants', 'trackpants'}
 
 SUPPORTED = {'tshirts', 't-shirt', 'tshirt', 't-shirts', 'polo', 'polo shirt', 'shirt', 'shirts'}
 
@@ -39,15 +41,20 @@ def normalized_image(raw):
             im.save(out, 'JPEG', quality=95)
             return out.getvalue(), size
     except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError) as exc:
-        raise HTTPException(422, 'Use a readable JPEG, PNG or WebP shirt photo, at least 40 pixels and under 24 megapixels.') from exc
+        raise HTTPException(422, 'Use a readable JPEG, PNG or WebP clothing photo, at least 40 pixels and under 24 megapixels.') from exc
 
 
-class TryOnRequest(BaseModel):
+class GarmentSource(BaseModel):
+    model_config = ConfigDict(extra='forbid')
     library_id: int | None = Field(default=None, gt=0)
     wardrobe_id: str | None = Field(default=None, min_length=1, max_length=100)
     image: str | None = Field(default=None, max_length=11_000_000)
     sample: bool = False
     demo: bool = False
+
+
+class TryOnRequest(GarmentSource):
+    bottom: GarmentSource | None = None
 
 
 class TryOnService:
@@ -96,10 +103,14 @@ class TryOnService:
             job.update(fields)
             self._save(job)
 
-    def source(self, body):
+    def source(self, body, slot='top'):
+        allowed = SUPPORTED if slot == 'top' else BOTTOMS
+        label = 'shirt' if slot == 'top' else 'bottoms'
+        if slot == 'bottom' and (body.sample or body.demo):
+            raise HTTPException(422, 'Choose a bottoms photo, not a sample shirt.')
         if sum([body.library_id is not None, body.wardrobe_id is not None, body.image is not None, body.sample, body.demo]) != 1:
-            raise HTTPException(422, 'Choose exactly one shirt photo.')
-        title = 'Uploaded shirt'
+            raise HTTPException(422, f'Choose exactly one {label} photo.')
+        title = 'Uploaded '+label
         if body.demo:
             raw, title = (self.assets/'demo-jersey.jpg').read_bytes(), 'Demo brown jersey'
         elif body.sample:
@@ -116,8 +127,8 @@ class TryOnService:
             if not row:
                 raise HTTPException(404, 'That clothing item was not found.')
             title, kind, gender, raw = row
-            if kind.lower() not in SUPPORTED or gender not in {'Men','Unisex'}:
-                raise HTTPException(422, 'This first preview supports men’s shirts, polos and T-shirts.')
+            if kind.lower() not in allowed or gender not in {'Men','Unisex'}:
+                raise HTTPException(422, 'Choose men’s shirts, polos or T-shirts for the top, or jeans, trousers or shorts for bottoms.')
         elif body.wardrobe_id is not None:
             path = wardrobe_db(self.root/'data/wardrobe.sqlite3')
             if not path.exists():
@@ -131,20 +142,21 @@ class TryOnService:
             if not row:
                 raise HTTPException(404, 'That wardrobe item was not found.')
             attrs, raw = json.loads(row[0]), row[1]
-            if attrs.get('category') != 'top' or (attrs.get('type') or '').lower() not in SUPPORTED:
-                raise HTTPException(422, 'Choose a shirt, polo or T-shirt for this preview.')
+            if attrs.get('category') != slot or (attrs.get('type') or '').lower() not in allowed:
+                raise HTTPException(422, f'Choose a supported {label} item for this slot.')
             title = ' '.join(str(attrs.get(k) or '') for k in ('color','type')).strip()
         else:
             try:
                 raw = base64.b64decode(body.image.split(',',1)[-1], validate=True)
             except (ValueError, TypeError) as exc:
-                raise HTTPException(422, 'Could not read the uploaded shirt photo.') from exc
+                raise HTTPException(422, 'Could not read the uploaded clothing photo.') from exc
         data, size = normalized_image(raw)
         return data, title, size
 
     def submit(self, body):
         data, title, size = self.source(body)
-        return self._enqueue(data, title, size)
+        bottom = self.source(body.bottom, 'bottom') if body.bottom is not None else None
+        return self._enqueue(data, title, size, bottom=bottom)
 
     def submit_outfit(self, outfit):
         from outfit import Outfit
@@ -154,13 +166,14 @@ class TryOnService:
         data = json.dumps(outfit, sort_keys=True).encode()
         return self._enqueue(data, 'Suggested outfit', (384,512), kind='outfit', outfit=outfit)
 
-    def _enqueue(self, data, title, size, kind='shirt', outfit=None):
+    def _enqueue(self, data, title, size, kind='shirt', outfit=None, bottom=None):
         if not self.installed():
             raise HTTPException(503, 'Virtual try-on needs setup. See TRYON_README.md, then restart the website.')
         worker = self.root/'scripts'/('outfit_worker.py' if kind=='outfit' else 'tryon_worker.py')
         worker_version = worker.read_bytes() if worker.exists() else b''
-        digest = hashlib.sha256(data + worker_version + (self.assets/'person.png').read_bytes()
-            + (self.assets/'upper-mask.png').read_bytes() + (kind+'-v3-384x512-35-42').encode()).hexdigest()
+        bottom_digest = hashlib.sha256(bottom[0]).digest() if bottom else b'no-bottom'
+        digest = hashlib.sha256(data + bottom_digest + worker_version + (self.assets/'person.png').read_bytes()
+            + (self.assets/'upper-mask.png').read_bytes() + (kind+'-v4-768x1024-30-42').encode()).hexdigest()
         with self.lock:
             if self.closing:
                 raise HTTPException(503, 'The website is stopping.')
@@ -171,13 +184,16 @@ class TryOnService:
                     return dict(job, cached=True)
             # The same gate protects chat, Qwen startup/switching and image generation.
             self.runtime.reserve_image_job()
-            job = dict(profile_id=profile_id(), id=uuid.uuid4().hex, state='queued', title=title, created=time.time(),
+            job = dict(profile_id=profile_id(), id=uuid.uuid4().hex, state='queued', title=title+(' + '+bottom[1] if bottom else ''), created=time.time(),
                 digest=digest, kind=kind, outfit=outfit, input_size=list(size), cached=False,
-                warning='Approximate AI outfit illustration. Brand details, colors and fit can differ.' if kind=='outfit' else 'Low-resolution source: the preview may distort the garment. A clear, garment-only photo gives better results.' if min(size)<256 else '')
+                bottom_title=bottom[1] if bottom else None, bottom_size=list(bottom[2]) if bottom else None,
+                output_size=[384,512] if kind=='outfit' else [768,1024],
+                warning='Approximate AI outfit illustration. Brand details, colors and fit can differ.' if kind=='outfit' else 'Low-resolution source: the preview may distort the garment. A clear, garment-only photo gives better results.' if min(size)<256 or (bottom and min(bottom[2])<256) else '')
             try:
                 directory = self.directory/job['id']
                 directory.mkdir(parents=True)
                 if kind=='shirt': (directory/'garment.jpg').write_bytes(data)
+                if bottom: (directory/'bottom.jpg').write_bytes(bottom[0])
                 self.jobs[job['id']] = job
                 self.current = job['id']
                 self._save(job)
@@ -232,7 +248,7 @@ class TryOnService:
                         raise RuntimeError('Not enough GPU memory. Close other GPU apps, then try again.')
                     raise RuntimeError('The image model could not finish. Check the local try-on worker log for details.')
             with Image.open(directory/'result.png') as im:
-                if im.size != (384,512): raise RuntimeError('The image model returned an invalid image.')
+                if im.size != tuple(job.get('output_size',[384,512])): raise RuntimeError('The image model returned an invalid image.')
                 im.verify()
             metrics=json.loads((directory/'metrics.json').read_text())
             self._update(job, state='done', seconds=round(time.perf_counter()-started,2), metrics=metrics,

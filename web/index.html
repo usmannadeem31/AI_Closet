@@ -33,25 +33,31 @@ main{max-width:1450px;width:100%;padding:35px 54px 60px}.topline{display:flex;ju
 <p class="hint">Demo wardrobes use dataset labels and stay separate from My wardrobe. Building one replaces your previous demo selection.</p><p class="hint">Photos and labels: <a href="https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-small" target="_blank" rel="noopener">Fashion Product Images (Small), by Param Aggarwal</a>. These are small preview images; labels have not been checked by you or predicted by the AI.</p>
 <div id="library-error" class="error" role="alert" hidden></div><div id="library-meta" class="library-meta" aria-live="polite"></div><div id="library-grid" class="grid"></div><div class="library-pager"><button id="library-prev" class="btn secondary">Previous</button><span id="library-page"></span><button id="library-next" class="btn secondary">Next</button></div></section>
 <section id="page-tryon" hidden>
-<header><div class="eyebrow">Virtual try-on · experimental</div><h1>Same person. <em>A new look.</em></h1><p>See a shirt on one fixed male model. Choose a clear clothing photo, then generate a realistic preview.</p></header>
+<header><div class="eyebrow">Virtual try-on · experimental</div><h1>Same person. <em>A new look.</em></h1><p>Choose a shirt and optional bottoms to preview on the same person.</p></header>
 <div class="workspace tryon-workspace">
-<div class="panel"><div class="panelhead"><span class="step filled">01</span><h2>Choose the shirt</h2></div>
-<div class="tryon-inputs"><figure><img src="/api/tryon/person" alt="Fixed male reference model" class="tryon-person"><figcaption>The same reference, every time</figcaption></figure><figure><img id="tryon-garment" alt="Selected shirt" hidden><figcaption id="tryon-garment-title">Your selected shirt appears here</figcaption></figure></div>
-<label for="tryon-wardrobe">From My wardrobe</label><select id="tryon-wardrobe"><option value="">Choose a saved shirt…</option></select>
+<div class="panel"><div class="panelhead"><span class="step filled">01</span><h2>Choose your clothes</h2></div>
+<div class="tryon-inputs"><figure><img id="tryon-garment" alt="Selected shirt" hidden><figcaption id="tryon-garment-title">Your selected shirt appears here</figcaption></figure><figure id="tryon-bottom-figure" hidden><img id="tryon-bottom-garment" alt="Selected bottoms"><figcaption id="tryon-bottom-title"></figcaption></figure></div>
+<label for="tryon-wardrobe">Shirt from My wardrobe</label><select id="tryon-wardrobe"><option value="">Choose a saved shirt…</option></select>
 <label for="tryon-upload" style="margin-top:18px">Or upload a shirt photo</label><input type="file" id="tryon-upload" accept="image/jpeg,image/png,image/webp">
 <p class="hint">Best with a front-facing shirt on a plain background. Short sleeves work best. JPEG, PNG or WebP, up to 8 MB.</p>
 <button class="btn secondary" id="tryon-demo" style="margin-top:10px">Try the demo jersey</button><br/>
 <button class="link" id="tryon-sample" style="margin-top:10px">Use the sample white T-shirt</button>
 <p class="hint">You can also choose “Preview on model” in the clothing library.</p>
+<label for="tryon-bottom-wardrobe" style="margin-top:20px">Bottoms from My wardrobe · optional / experimental</label>
+<select id="tryon-bottom-wardrobe"><option value="">Keep the reference jeans</option></select>
+<label for="tryon-bottom-upload" style="margin-top:14px">Or upload a bottoms photo</label>
+<input type="file" id="tryon-bottom-upload" accept="image/jpeg,image/png,image/webp">
+<button class="link" id="tryon-bottom-clear" style="margin-top:8px" hidden>Remove selected bottoms</button>
+<p class="hint">Bottoms may be distorted or change color. Use a clear, front-facing photo of jeans, trousers or shorts. The preview shows the visible upper legs; it does not show full trouser length or shoes.</p>
 <button class="btn full" id="tryon-generate">Generate preview</button>
 <p class="notice">Generating a preview pauses the text AI to free GPU memory. Your next Ask AI question loads Qwen automatically. First generation may take a few minutes.</p>
 <div id="tryon-status" role="status" aria-live="polite"></div><div id="tryon-error" role="alert" hidden></div><div id="tryon-note" hidden></div>
 </div>
 <div class="panel"><div class="panelhead"><span class="step">02</span><h2>Your outfit preview</h2></div>
-<div id="tryon-empty" class="review-empty"><svg><use href="#hanger"/></svg><h3>A different shirt. The same model.</h3><p>Your generated preview will appear here.</p></div>
-<img id="tryon-result" class="tryon-output" alt="AI-generated shirt preview on the fixed male model" hidden>
+<div id="tryon-empty" class="review-empty"><svg><use href="#hanger"/></svg><h3>Your clothes. The same person.</h3><p>Your generated preview will appear here.</p></div>
+<img id="tryon-result" class="tryon-output" alt="AI-generated clothing preview on the fixed male model" hidden>
 <p id="tryon-details" class="hint"></p><a id="tryon-download" class="btn secondary" download="ai-closet-preview.png" hidden>Download preview</a>
-<p class="notice">Visual inspiration, not a size or fit prediction. Colors, logos and fabric details may vary. This version changes the shirt area; pants and shoes are not supported yet.</p>
+<p class="notice">Visual inspiration, not a size or fit prediction. Colors, logos and fabric details may vary. Selected shirts and bottoms replace those regions of the reference. Shoes are outside this preview.</p>
 </div></div>
 <p class="hint">Research demo powered by CatVTON. <a href="https://github.com/Zheng-Chong/CatVTON" target="_blank" rel="noopener">Model and reference-image credits</a>.</p>
 </section>
@@ -286,7 +292,7 @@ async function loadLibrary(){
    const button=document.createElement('button');button.className='link';button.textContent='Try with AI';button.onclick=async()=>{if(requestBusy){message('library-error','Wait for the current AI request to finish.');return}button.disabled=true;try{const response=await fetch(img.src);if(!response.ok)throw new Error('Could not load the photo.');const blob=await response.blob();const encoded=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(new Error('Could not read the photo.'));r.readAsDataURL(blob)});$('description').value='';showImage(encoded);librarySource=item.id;$('photo').value='';navigate('add');}catch(e){message('library-error',e.message)}finally{button.disabled=false}};
    const add=document.createElement('button');add.className='btn secondary';add.style.cssText='width:100%;margin-top:14px';add.textContent='Add to My wardrobe';add.onclick=async()=>{add.disabled=true;try{const r=await api('/api/items/from-library',{product_ids:[item.id]});add.textContent=r.added?'Added to wardrobe':'Already in wardrobe';await loadItems()}catch(e){message('library-error',e.message);add.disabled=false}};
    foot.append(id,button);body.append(tag,title,details,foot,add);
-   if(['Shirts','Tshirts'].includes(item.article_type)&&['Men','Unisex'].includes(item.gender)){const preview=document.createElement('button');preview.className='btn secondary';preview.style.cssText='width:100%;margin-top:8px';preview.textContent='Preview on model';preview.onclick=()=>window.useLibraryTryon(item);body.append(preview);}card.append(pic,body);$('library-grid').append(card);
+   if(['Shirts','Tshirts','Jeans','Trousers','Shorts','Track Pants'].includes(item.article_type)&&['Men','Unisex'].includes(item.gender)){const preview=document.createElement('button');preview.className='btn secondary';preview.style.cssText='width:100%;margin-top:8px';preview.textContent='Preview on model';preview.onclick=()=>window.useLibraryTryon(item);body.append(preview);}card.append(pic,body);$('library-grid').append(card);
   }
  }catch(e){if(request===libraryRequest){message('library-error',e.message);$('library-meta').textContent='';}}
 }

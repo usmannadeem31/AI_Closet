@@ -1,4 +1,5 @@
 /* Fixed-person virtual try-on. All inference stays on the Ubuntu host. */
+let tryonBottomSelection=null;
 let tryonSelection=null, tryonJobId=null, tryonPolling=false, tryonActive=false;
 function selectTryon(payload, title, imageUrl){
  if(tryonActive){message('tryon-error','Wait for the current preview to finish.');return;}
@@ -14,14 +15,15 @@ function selectTryon(payload, title, imageUrl){
 }
 function useLibraryTryon(item){
  navigate('tryon');
- selectTryon({library_id:item.id},item.title,'/api/library/'+item.id+'/image');
+ if(['Jeans','Trousers','Shorts','Track Pants'].includes(item.article_type))selectTryonBottom({library_id:item.id},item.title,'/api/library/'+item.id+'/image');
+ else selectTryon({library_id:item.id},item.title,'/api/library/'+item.id+'/image');
 }
 function renderTryonJob(job){
  if(!job)return;
  tryonJobId=job.id;
  tryonActive=['queued','loading','generating'].includes(job.state);
  $('tryon-generate').disabled=tryonActive;
- for(const id of ['tryon-upload','tryon-sample','tryon-wardrobe','tryon-demo'])$(id).disabled=tryonActive;
+ for(const id of ['tryon-upload','tryon-sample','tryon-wardrobe','tryon-demo','tryon-bottom-upload','tryon-bottom-wardrobe','tryon-bottom-clear'])$(id).disabled=tryonActive;
  const labels={queued:'Preparing your preview…',loading:'Loading the image model. This can take a moment…',generating:'Dressing the model…',done:job.cached?'Saved preview ready.':'Preview ready.',failed:'Preview could not finish.'};
  $('tryon-status').textContent=labels[job.state]||'';
  $('tryon-generate').textContent=tryonActive?'Generating preview…':'Generate preview';
@@ -64,6 +66,13 @@ async function loadTryon(){
    }
   }
   if([...select.options].some(o=>o.value===previous))select.value=previous;
+  const bottoms=$('tryon-bottom-wardrobe');const prevBottom=bottoms.value;
+  bottoms.replaceChildren(new Option('Keep the reference jeans',''));
+  for(const item of records){
+   if(item.has_image&&item.attributes.category==='bottom'&&['jeans','trousers','pants','shorts','chinos','track pants','trackpants'].includes((item.attributes.type||'').toLowerCase()))
+    bottoms.append(new Option([item.attributes.color,item.attributes.type].filter(Boolean).join(' '),item.id));
+  }
+  if([...bottoms.options].some(o=>o.value===prevBottom))bottoms.value=prevBottom;
  }catch(e){message('tryon-error',e.message);}
 }
 $('tryon-wardrobe').onchange=()=>{
@@ -85,6 +94,33 @@ $('tryon-generate').onclick=async()=>{
  if(!tryonSelection){message('tryon-error','Choose a shirt photo first.');return;}
  $('tryon-generate').disabled=true;message('tryon-error','');
  $('tryon-result').hidden=true;$('tryon-empty').hidden=false;$('tryon-download').hidden=true;
- try{const job=await api('/api/tryon/jobs',tryonSelection);renderTryonJob(job);updateStatus();if(tryonActive)pollTryon();}
+ try{const job=await api('/api/tryon/jobs',{...tryonSelection,bottom:tryonBottomSelection});renderTryonJob(job);updateStatus();if(tryonActive)pollTryon();}
  catch(e){message('tryon-error',e.message);$('tryon-generate').disabled=false;}
+};
+
+function selectTryonBottom(payload,title,imageUrl){
+ if(tryonActive){message('tryon-error','Wait for the current preview to finish.');return;}
+ tryonBottomSelection=payload;
+ if(!payload?.wardrobe_id)$('tryon-bottom-wardrobe').value='';
+ if(!payload?.image)$('tryon-bottom-upload').value='';
+ $('tryon-bottom-figure').hidden=!payload;
+ $('tryon-bottom-clear').hidden=!payload;
+ if(payload){$('tryon-bottom-garment').src=profileUrl(imageUrl);$('tryon-bottom-title').textContent=title;}
+ $('tryon-result').hidden=true;$('tryon-empty').hidden=false;$('tryon-download').hidden=true;
+ $('tryon-details').textContent='';$('tryon-status').textContent='Ready to generate a preview.';
+ message('tryon-error','');message('tryon-note','');
+}
+$('tryon-bottom-wardrobe').onchange=()=>{
+ const el=$('tryon-bottom-wardrobe');
+ if(el.value)selectTryonBottom({wardrobe_id:el.value},el.selectedOptions[0].textContent,'/api/items/'+encodeURIComponent(el.value)+'/image');
+ else selectTryonBottom(null);
+};
+$('tryon-bottom-clear').onclick=()=>selectTryonBottom(null);
+$('tryon-bottom-upload').onchange=async()=>{
+ const file=$('tryon-bottom-upload').files[0];if(!file)return;
+ if(file.size>8000000){message('tryon-error','Choose a bottoms photo under 8 MB.');return;}
+ try{
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read the bottoms photo.'));reader.readAsDataURL(file)});
+  selectTryonBottom({image:data},file.name,data);
+ }catch(e){message('tryon-error',e.message);}
 };
