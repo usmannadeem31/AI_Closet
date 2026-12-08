@@ -11,9 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 CURRENT = ContextVar('closet_profile', default=None)
 PLANS = {
-    'free': {'name': 'Free', 'price_usd': 0, 'profiles': 1},
     'personal': {'name': 'Personal', 'price_usd': 2.99, 'profiles': 1},
-    'family': {'name': 'Family', 'price_usd': 5.99, 'profiles': 3},
+    'plus': {'name': 'Plus', 'price_usd': 4.99, 'profiles': 1},
+    'family': {'name': 'Family', 'price_usd': 6.99, 'profiles': 3},
 }
 class ProfileInput(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
@@ -24,7 +24,7 @@ class ProfileInput(BaseModel):
     budget_usd: int | None = Field(default=None, ge=1, le=10000)
 
 class PlanInput(BaseModel):
-    plan: Literal['free', 'personal', 'family']
+    plan: Literal['personal', 'plus', 'family']
 
 def profile_id():
     return (CURRENT.get() or {}).get('id', 'default')
@@ -49,6 +49,8 @@ class ProfileStore:
                 db.execute('CREATE TABLE IF NOT EXISTS account (id INTEGER PRIMARY KEY CHECK(id=1), plan TEXT NOT NULL)')
                 db.execute('CREATE TABLE IF NOT EXISTS profiles (id TEXT PRIMARY KEY, name TEXT NOT NULL, preferences TEXT NOT NULL)')
                 db.execute("INSERT OR IGNORE INTO account VALUES(1,'family')")
+                # Preserve existing demo accounts when retiring the Free tier.
+                db.execute("UPDATE account SET plan='personal' WHERE plan='free'")
                 db.execute("INSERT OR IGNORE INTO profiles VALUES('default','My profile','{}')")
                 db.commit()
                 yield db

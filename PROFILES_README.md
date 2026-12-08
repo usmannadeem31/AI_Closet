@@ -2,7 +2,7 @@
 
 Start AI Closet with `bash start_gui.sh`. Use **Whose wardrobe?** in the sidebar to switch profiles, or **Profiles & plan** to add a profile and edit its name, clothing preference, style, sizes and per-item shopping budget.
 
-The proposed demo plans are Free ($0/month, one profile), Personal ($2.99/month, one profile) and Family ($5.99/month, three profiles). Family is selected initially to demonstrate the feature. There is no payment collection, billing integration or AI usage quota enforcement. Personal currently has the same implemented feature access as Free. The profile count limit is enforced by the server. A downgrade that would exceed the new limit is rejected without deleting anyone's data.
+The proposed demo plans are Personal ($2.99/month, one profile), Plus ($4.99/month, one profile) and Family ($6.99/month, three profiles). Family is selected initially to demonstrate the feature. There is no payment collection, billing integration or AI usage quota enforcement. Personal and Plus currently have the same implemented feature access; differences in AI allowances are a proposed product direction, not enforced entitlements. Existing Free demo accounts migrate to Personal without a charge or changes to wardrobe data. The profile count limit is enforced by the server. A downgrade that would exceed the new limit is rejected without deleting anyone's data.
 
 Existing clothing stays in the first profile and its original `data/wardrobe.sqlite3` database. Additional profiles start empty and use `data/profiles/<id>/wardrobe.sqlite3`. Household settings and preferences are in `data/account.sqlite3`. These local files are ignored by Git. Back up the entire data directory to retain all profiles.
 

@@ -265,4 +265,4 @@ The optional **Personalized outfit advice** mode in Ask AI combines live weather
 
 ## Household profiles
 
-Use **Profiles & plan** to try up to three separate wardrobes on the Family demo plan ($5.99/month proposed). No payment is collected. See [PROFILES_README.md](PROFILES_README.md) for setup, storage and limitations.
+Use **Profiles & plan** to try up to three separate wardrobes on the Family demo plan ($6.99/month proposed). The other proposed plans are Personal ($2.99/month) and Plus ($4.99/month). No payment is collected. See [PROFILES_README.md](PROFILES_README.md) for setup, storage and limitations.

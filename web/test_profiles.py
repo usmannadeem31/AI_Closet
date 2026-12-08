@@ -45,16 +45,28 @@ class ProfileTests(unittest.TestCase):
     def test_profile_limit_and_non_destructive_downgrade(self):
         self.assertEqual(self.create('Third').status_code,200)
         self.assertEqual(self.create('Fourth').status_code,409)
-        self.assertEqual(self.post('/api/account/plan',{'plan':'free'}).status_code,409)
+        self.assertEqual(self.post('/api/account/plan',{'plan':'personal'}).status_code,409)
         self.assertEqual(len(self.client.get('/api/account').json()['profiles']),3)
     def test_single_profile_plan_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
             store=ProfileStore(Path(tmp)/'wardrobe.sqlite3')
-            store.set_plan('free')
+            store.set_plan('personal')
             from profiles import ProfileInput
             from fastapi import HTTPException
             with self.assertRaises(HTTPException) as caught:store.create(ProfileInput(name='Another'))
             self.assertEqual(caught.exception.status_code,409)
+    def test_retired_free_plan_migrates_without_losing_profiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=ProfileStore(Path(tmp)/'wardrobe.sqlite3')
+            before=store.account()['profiles']
+            with sqlite3.connect(store.path) as db:
+                db.execute("UPDATE account SET plan='free'")
+            account=store.account()
+            self.assertEqual(account['plan'],'personal')
+            self.assertEqual(account['profiles'],before)
+            self.assertEqual(set(account['plans']),{'personal','plus','family'})
+        self.assertEqual(self.post('/api/account/plan',{'plan':'free'}).status_code,422)
+
     def test_drafts_items_photos_and_edits_are_separate(self):
         draft=self.draft('default',photo=True)
         body={'draft_id':draft,'attributes':self.attrs}
